@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>parkrate</title>
+<style>
+:root{--road:#2f343b;--ink:#20252b;--soft:#5d6771;--line:#d6dbe0;--car:#007fa3;--hot:#c2410c;--bg:#f7f8f9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif}
+.in{max-width:1020px;margin:0 auto;padding:0 24px}
+header{background:var(--road);color:#fff;padding:40px 0 0}h1{font-size:clamp(30px,4.8vw,50px);line-height:1.08;margin:0 0 14px;font-weight:700;letter-spacing:-.02em;max-width:17em}
+header p{color:#d9dee3;max-width:39em;margin:0 0 30px}
+.street{display:grid;grid-template-columns:repeat(20,1fr);height:92px;border-top:3px solid #fff}
+.street i{border-right:3px solid #fff;padding:9px 4px 0;display:block}.street i:last-child{border:0}.street b{display:block;height:64px;border-radius:9px 9px 6px 6px;background:#63c3cf;transition:opacity .2s}.street b.free{opacity:0}
+.kerb{background:#b9c0c7;height:10px}
+main{padding:34px 0 10px}h2{font-size:25px;line-height:1.2;margin:0 0 8px}h3{font-size:18px;margin:0 0 4px}p{margin:0 0 12px;max-width:41em}.soft{color:var(--soft)}
+.tool{display:grid;grid-template-columns:320px 1fr;gap:48px;margin:0 0 54px}
+label{display:grid;grid-template-columns:1fr auto;margin:14px 0 18px;font-size:16px}label b{font-variant-numeric:tabular-nums}input{grid-column:1/3;width:100%;height:30px;accent-color:var(--car)}
+input:focus-visible{outline:3px solid #63c3cf;outline-offset:2px}
+.step{font-size:54px;line-height:1;font-weight:700;letter-spacing:-.03em;margin:6px 0 8px}
+.gauge{position:relative;height:34px;background:#e3e7ea;margin:34px 0 34px}.gauge .band{position:absolute;left:60%;width:20%;top:0;bottom:0;background:#a9d8dd}.gauge .dot{position:absolute;top:-6px;width:4px;height:46px;background:var(--ink)}
+.gauge span{position:absolute;font-size:14px;white-space:nowrap}.gauge .l{top:38px;color:var(--soft)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-top:26px}svg{width:100%;height:auto;display:block}svg text{font:13.5px Helvetica,Arial,sans-serif;fill:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums;margin-top:10px}th,td{text-align:right;padding:9px 0 9px 8px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left;padding-left:0}th{font-weight:400;color:var(--soft)}tr.us td{font-weight:700}
+footer{border-top:1px solid var(--line);margin-top:48px;padding:18px 0 34px;color:var(--soft);font-size:14.5px}
+@media(max-width:800px){.in{padding:0 16px}header{padding-top:28px}.street{grid-template-columns:repeat(10,1fr);height:auto}.street i{padding:7px 3px}.street i:nth-child(10){border-right:0}.street i:nth-child(-n+10){border-bottom:3px solid #fff}.street b{height:44px}.tool,.two{grid-template-columns:1fr;gap:28px}main{padding-top:24px}}
+</style></head><body>
+<header><div class="in"><h1 id="head"></h1><p id="lead"></p><div class="street" id="street" aria-hidden="true"></div></div></header><div class="kerb"></div>
+<main><div class="in">
+<div class="tool"><form id="f"><h2>Price a block</h2><p class="soft">A made-up block with 20 spaces.</p>
+<label for="paid"><span>Spaces paid for</span><b id="paidv"></b><input id="paid" type="range" min="0" max="100" step="1"></label>
+<label for="rate"><span>Price per hour</span><b id="ratev"></b><input id="rate" type="range" min="1" max="14" step="0.25"></label></form>
+<div aria-live="polite"><div class="soft">The city's rule says</div><div class="step" id="step"></div><div class="gauge" id="g"><div class="band"></div><div class="dot" id="dot"></div><span id="now" style="top:-30px"></span><span class="l" style="left:0">empty</span><span class="l" style="left:70%;transform:translateX(-50%)">target 60 to 80%</span><span class="l" style="right:0">full</span></div><p id="say"></p></div></div>
+<h2>What a 25 cent step really does</h2><p id="effect"></p>
+<div style="max-width:720px;overflow-x:auto"><svg id="e" style="min-width:560px" viewBox="0 0 720 150" role="img" aria-label="Measured change in occupancy after a price step, with intervals"></svg></div>
+<h2 style="margin-top:46px">How good is the forecast?</h2><p id="fore"></p>
+<div class="two"><div><h3>Average miss, one week ahead</h3><p class="soft" style="font-size:15px">In points of a block's spaces.</p><table id="t"></table></div>
+<div><h3>Calling the band right</h3><p class="soft" style="font-size:15px">Each block, week and part of the day: below, inside or above the target.</p><table id="k"></table></div></div>
+<footer><p>Sources: San Francisco Municipal Transportation Agency (SFMTA), parking meter payments, parking meters and quarterly rate change files. Test results are recorded from a run on those files. The block above is made up, and no real block is named here.</p><p>Paid spaces are not the same as full spaces: permit holders, placards and people who do not pay are missing. The SFMTA does not endorse this page.</p></footer>
+</div></main><script>
+const D=/*DATA*/null,R=D.r,$=i=>document.getElementById(i),pc=(x,d=0)=>(100*x).toFixed(d)+'%',pt=x=>(x>0?'+':x<0?'-':'')+Math.abs(100*x).toFixed(1),E=R.effects,C=D.curve;
+$('head').textContent='A 25 cent price step barely changes how full a street is';
+$('lead').textContent=`San Francisco raises meter prices on blocks that are too full and cuts them on blocks that are too empty. This tool forecasts how full each block will be next week, applies the rule, and shows what the step is likely to change.`;
+$('street').innerHTML='<i><b></b></i>'.repeat(D.start.spaces);
+function occ(p){const x=C.paid,y=C.occupancy,n=x.length-1;let v;if(p<=x[0])v=y[0]+(p-x[0])*(y[1]-y[0])/(x[1]-x[0]);else if(p>=x[n])v=y[n]+(p-x[n])*(y[n]-y[n-1])/(x[n]-x[n-1]);else{let i=0;while(p>x[i+1])i++;v=y[i]+(p-x[i])*(y[i+1]-y[i])/(x[i+1]-x[i])}return Math.max(0,Math.min(1,v))}
+$('paid').value=100*D.start.paid;$('rate').value=D.start.rate;
+function go(){const p=$('paid').value/100,r=+$('rate').value,o=occ(p),side=o>=.8?1:o<.6?-1:0;let s=.25*side;if(r+s<1||r+s>14)s=0;
+$('paidv').textContent=pc(p);$('ratev').textContent='$'+r.toFixed(2);
+$('step').textContent=s>0?'Up 25 cents':s<0?'Down 25 cents':'No change';
+[...document.querySelectorAll('.street b')].forEach((b,i)=>b.className=(i*7%20)<Math.round(o*20)?'':'free');
+$('dot').style.left=`calc(${pc(o,1)} - 2px)`;const n=$('now');n.textContent=`about ${pc(o)} full`;n.style.left=o>.75?'auto':pc(o,1);n.style.right=o>.75?pc(1-o,1):'auto';
+const e=s>0?E.raise.effect:s<0?E.cut.effect:0;
+$('say').textContent=s?`After the step, expect about ${pc(o+e,1)} instead of ${pc(o,1)}. On 20 spaces that is ${Math.abs(20*e).toFixed(1)} of a car.`:side?'The price is already at the legal limit.':'The block is inside the target.'}
+$('f').addEventListener('input',go);go();
+const n=E.raise.stepped+E.cut.stepped;
+$('effect').textContent=`The city steps the price at a fixed cut-off, so a block just past it can be compared with a block just short of it. Across ${n.toLocaleString('en-US')} price steps since 2024, a step moved occupancy by about one point. The target band is 20 points wide.`;
+const X=v=>360+v*100*56;
+$('e').innerHTML=[-5,-2.5,0,2.5,5].map(v=>`<line x1="${X(v/100)}" x2="${X(v/100)}" y1="8" y2="116" stroke="${v?'#d6dbe0':'#5d6771'}"/><text x="${X(v/100)}" y="138" text-anchor="middle">${v>0?'+':''}${v}${v==5?' points':''}</text>`).join('')+[['raise','25 cents up',36],['cut','25 cents down',84]].map(([k,t,y])=>{const i=E[k].interval;return`<g><title>${t}: ${pt(E[k].effect)} points, 95% interval ${pt(i[0])} to ${pt(i[1])}</title><text x="0" y="${y+5}">${t}</text><line x1="${X(i[0])}" x2="${X(i[1])}" y1="${y}" y2="${y}" stroke="#007fa3" stroke-width="4" stroke-linecap="round"/><circle cx="${X(E[k].effect)}" cy="${y}" r="7" fill="#007fa3" stroke="#f7f8f9" stroke-width="2"/><text x="${X(i[1])+12}" y="${y+5}">${pt(E[k].effect)}</text></g>`}).join('');
+const S=R.scores,nm={parkrate:'parkrate','average of last four weeks':'Average of the last four weeks','same hour last week':'Same hour last week'};
+$('fore').textContent=`Tested on ${R.blocks} blocks from October to December 2026, one week ahead, on ${R.test_hours.toLocaleString('en-US')} block-hours it had not seen. It clearly beats copying last week. Its small lead over a four-week average is not proven, so that average is a fair choice too.`;
+$('t').innerHTML='<tr><th>Forecast</th><th>Miss</th></tr>'+Object.keys(nm).map(k=>`<tr${k=='parkrate'?' class="us"':''}><td>${nm[k]}</td><td>${(100*S[k].mae).toFixed(2)}</td></tr>`).join('');
+const Q=R.decisions,qn=Object.assign({},nm,{"city's July figure":"The city's July figure"});
+$('k').innerHTML='<tr><th>Based on</th><th>Right</th></tr>'+Object.keys(qn).map(k=>`<tr${k=='parkrate'?' class="us"':''}><td>${qn[k]}</td><td>${pc(Q[k].right,1)}</td></tr>`).join('');
+</script></body></html>
